@@ -389,7 +389,6 @@ typedef struct{
   float* x;
   float* y;
   float* z;
-  float* radius;
   float* r;
   float* g;
   float* b;
@@ -526,7 +525,7 @@ RaySphereIntersection intersectRaySphereBatched(const V3 O,
 						const size_t startAt,
 						const SphereBuffer sphereBuffer,
 						float t_min, float t_max,
-						const Sphere* spheres){// tood: why sphres here? 
+						const Sphere* spheres){// tood: why s here? 
   
   
   // RESULTS
@@ -1536,7 +1535,6 @@ void packSphereBuffer(SphereBuffer* sphereBuffer, int sphereCount, Sphere* restr
   sphereBuffer->x = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->y = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->z = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
-  sphereBuffer->radius = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->r = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->g = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->b = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
@@ -1550,8 +1548,6 @@ void packSphereBuffer(SphereBuffer* sphereBuffer, int sphereCount, Sphere* restr
     sphereBuffer->x[i] = s.position.x;
     sphereBuffer->y[i] = s.position.y;
     sphereBuffer->z[i] = s.position.z;
-
-    sphereBuffer->radius[i] = s.radius;
 
     const float r = s.radius;
     sphereBuffer->rr[i] = r*r;
@@ -1569,7 +1565,6 @@ void freeSphereBuffer(SphereBuffer* buffer){
   free(buffer->x);
   free(buffer->y);
   free(buffer->z);
-  free(buffer->radius);
   free(buffer->r);
   free(buffer->g);
   free(buffer->b);
@@ -1707,7 +1702,7 @@ void packDirections( DirectionBuffer* directionsBuffer,
   /*   directionsBuffer->y = (float*)aligned_alloc(SIMD_ALIGNMENT,  */
   /* 					 sizeof(float) * pixelCount); */
   /*   directionsBuffer->z = (float*)aligned_alloc(SIMD_ALIGNMENT,  */
-  /* 					 sizeof(float) * pixelCount); */
+  /* 					 sizeof(float_t}) * pixelCount); */
 
   for (int screeenY = topEdge, pixelIndex = 0; screeenY > bottomEdge; screeenY--) {
     const float viewportY = screeenY * normHeight;
