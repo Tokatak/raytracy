@@ -376,9 +376,9 @@ void v3_scale_v3(V3* v, const V3* scale){
 #ifndef COLOR_BUFFER_H
 #define COLOR_BUFFER_H
 typedef struct{
-  float_t* x;
-  float_t* y;
-  float_t* z;
+  float* x;
+  float* y;
+  float* z;
   size_t count;
 } ColorBuffer;
 #endif
@@ -386,16 +386,16 @@ typedef struct{
 #ifndef SPHERE_BUFFER_H
 #define SPHERE_BUFFER_H
 typedef struct{ 
-  float_t* x;
-  float_t* y;
-  float_t* z;
-  float_t* radius;
-  float_t* r;
-  float_t* g;
-  float_t* b;
-  float_t* specular;
-  float_t* reflective;
-  float_t* rr;
+  float* x;
+  float* y;
+  float* z;
+  float* radius;
+  float* r;
+  float* g;
+  float* b;
+  float* specular;
+  float* reflective;
+  float* rr;
 
   size_t count;  
 } SphereBuffer;
@@ -404,18 +404,18 @@ typedef struct{
 #ifndef LIGHT_BUFFER_H
 #define LIGHT_BUFFER_H
 typedef struct{
-  float_t* ambient_intensity;
+  float* ambient_intensity;
   size_t ambient_count;
 
-  float_t* point_x;
-  float_t* point_y;
-  float_t* point_z;
-  float_t* point_intensity;
+  float* point_x;
+  float* point_y;
+  float* point_z;
+  float* point_intensity;
   size_t point_count;
  
-  float_t* dir_x;
-  float_t* dir_y;
-  float_t* dir_z;
+  float* dir_x;
+  float* dir_y;
+  float* dir_z;
   float* dir_intensity;
   size_t dir_count;
   
@@ -425,9 +425,9 @@ typedef struct{
 #ifndef DIRECTION_BUFFER_H
 #define DIRECTION_BUFFER_H
 typedef struct{
-  float_t* x;
-  float_t* y;
-  float_t* z;
+  float* x;
+  float* y;
+  float* z;
   size_t count;
 } DirectionBuffer;
 #endif
@@ -1533,16 +1533,16 @@ void setPixelCanvas(float x, float y, V3 color, Buffer *buffer) {
 void packSphereBuffer(SphereBuffer* sphereBuffer, int sphereCount, Sphere* restrict spheres){
   // todo: 4 floats for now, but consider more
   int paddedSphereCount = ((sphereCount +3)/4)*4;
-  sphereBuffer->x = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->y = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->z = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->radius = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->r = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->g = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->b = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->specular = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->reflective = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
-  sphereBuffer->rr = calloc(sizeof(float_t)*paddedSphereCount,sizeof(char));
+  sphereBuffer->x = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->y = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->z = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->radius = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->r = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->g = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->b = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->specular = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->reflective = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
+  sphereBuffer->rr = calloc(sizeof(float)*paddedSphereCount,sizeof(char));
   sphereBuffer->count = sphereCount;
   for(int i =0; i< sphereCount; i++ ){
     Sphere s = spheres[i];
@@ -1687,9 +1687,9 @@ void packDirections( DirectionBuffer* directionsBuffer,
   int pixelCount = ((abs(topEdge) + abs(bottomEdge)) * (abs(leftEdge)+abs(righEdge) ) ) ;
   
   directionsBuffer->count = pixelCount;
-  directionsBuffer->x = calloc(sizeof(float_t)*pixelCount,sizeof(char));
-  directionsBuffer->y = calloc(sizeof(float_t)*pixelCount,sizeof(char));
-  directionsBuffer->z = calloc(sizeof(float_t)*pixelCount,sizeof(char));
+  directionsBuffer->x = calloc(sizeof(float)*pixelCount,sizeof(char));
+  directionsBuffer->y = calloc(sizeof(float)*pixelCount,sizeof(char));
+  directionsBuffer->z = calloc(sizeof(float)*pixelCount,sizeof(char));
 
   // todo: consider faield allocation 
   // todo: consider alligned alocations
@@ -1702,12 +1702,12 @@ void packDirections( DirectionBuffer* directionsBuffer,
   /* #endif */
 
   /*   // Allocate aligned memory for faster SIMD loads */
-  /*   directionsBuffer->x = (float_t*)aligned_alloc(SIMD_ALIGNMENT,  */
-  /* 					 sizeof(float_t) * pixelCount); */
-  /*   directionsBuffer->y = (float_t*)aligned_alloc(SIMD_ALIGNMENT,  */
-  /* 					 sizeof(float_t) * pixelCount); */
-  /*   directionsBuffer->z = (float_t*)aligned_alloc(SIMD_ALIGNMENT,  */
-  /* 					 sizeof(float_t) * pixelCount); */
+  /*   directionsBuffer->x = (float*)aligned_alloc(SIMD_ALIGNMENT,  */
+  /* 					 sizeof(float) * pixelCount); */
+  /*   directionsBuffer->y = (float*)aligned_alloc(SIMD_ALIGNMENT,  */
+  /* 					 sizeof(float) * pixelCount); */
+  /*   directionsBuffer->z = (float*)aligned_alloc(SIMD_ALIGNMENT,  */
+  /* 					 sizeof(float) * pixelCount); */
 
   for (int screeenY = topEdge, pixelIndex = 0; screeenY > bottomEdge; screeenY--) {
     const float viewportY = screeenY * normHeight;
