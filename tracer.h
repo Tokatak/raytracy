@@ -70,6 +70,7 @@ void ppmbuffer_save(const char* restrict fileName,const PpmBuffer* restrict ppm_
       fprintf(fptr, "%d %d %d ", buffer[pixel +0], buffer[pixel+1], buffer[pixel+2]);
     }
   }
+  fclose(fptr);
 }
 
 bool ppmbuffer_load_into(char *path, PpmBuffer* result){
