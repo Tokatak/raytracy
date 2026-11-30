@@ -869,11 +869,72 @@ void fillRegionDepth( Region region, Camera camera,
 
 void packLightBuffer(LightBuffer* lightBuffer, int lightCount, Light* restrict lights);
 
-int logcount = 10;
-int logs = 0;
-
 #ifdef SIMD
-float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
+
+static inline float shade_one_light_batch(
+					  __m128 light_buffer,
+					  __m128 Lx,
+					  __m128 Ly,
+					  __m128 Lz,
+					  __m128 Nx,
+					  __m128 Ny,
+					  __m128 Nz,
+					  /* __m128 Vx, */
+					  /* __m128 Vy, */
+					  /* __m128 Vz, */
+					  __m128 N_len_batch
+					  /* float specular, */
+					  /* float* tmp_floats */
+					  )					  
+
+{
+  __m128 zero = _mm_setzero_ps();
+  float intensity = 0;
+  __m128 L_len_batch ;
+
+  /* // DIFFUSE */        
+  /* float nDotl = v3_dot( N, L); */
+  /* if ( nDotl > 0 ){ */
+  /*   intensity += l->intensity * nDotl / (N_len * v3_len(L)) ; */
+  /* } */
+  __m128 dot =
+    _mm_add_ps(
+	       _mm_add_ps(
+			  _mm_mul_ps(Nx,Lx),
+			  _mm_mul_ps(Ny,Ly)),
+	       _mm_mul_ps(Nz,Lz));
+
+  // positive tmp > 0 or 0
+  __m128 positive_dot = _mm_max_ps(dot, zero);
+
+  L_len_batch =
+    _mm_sqrt_ps(
+		_mm_add_ps(
+			   _mm_add_ps(
+				      _mm_mul_ps(Lx,Lx),
+				      _mm_mul_ps(Ly,Ly)),
+			   _mm_mul_ps(Lz,Lz)));
+
+  __m128 denom = _mm_mul_ps(N_len_batch, L_len_batch);
+
+  // Add small epsilon to avoid division by zero
+  __m128 epsilon = _mm_set1_ps(1e-6f);
+  denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon
+
+  __m128 intensity_batch = _mm_div_ps(
+				      _mm_mul_ps(light_buffer, positive_dot),
+				      denom
+				      );
+  __m128 sum = _mm_hadd_ps(intensity_batch, intensity_batch);
+  sum = _mm_hadd_ps(sum, sum);
+  intensity += _mm_cvtss_f32(sum);
+
+  // todo: expand to specular
+
+    return intensity;
+}
+
+float ComputeLightingBatch(V3 P, V3 N, V3 View, float specular,
 			   const Sphere* spheres,
 			   // const float t_min_2,const float t_max_2,const int recursion_depth_2,
 			   const SphereBuffer sphereBuffer,
@@ -921,7 +982,6 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
   __m128 Py = _mm_set1_ps(P.y);
   __m128 Pz = _mm_set1_ps(P.z);
   __m128 N_len_batch = _mm_set1_ps(N_len);
-  __m128 L_len_batch ;
   __m128 Lx,Ly,Lz;
   
   __m128 Nx = _mm_set1_ps(N.x);
@@ -933,14 +993,12 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
   float t_max = 1;
   float tmp_floats[4];
   for ( size_t light_offset =0; light_offset< lightbuffer.point_count ; light_offset+=4){
-    light_buffer = _mm_load_ps(lightbuffer.point_intensity + light_offset);
+    
+    light_buffer = _mm_load_ps(lightbuffer.point_intensity + light_offset);    
 
     Lx = _mm_load_ps(lightbuffer.point_x + light_offset);
     Ly = _mm_load_ps(lightbuffer.point_y + light_offset);
     Lz = _mm_load_ps(lightbuffer.point_z + light_offset);
-
-    // todo consider increasing
-    // lightDirectionBuffer.count = 1;
 
     //L = v3_sub(l->position, P);
     Lx = _mm_sub_ps(Lx, Px);
@@ -950,6 +1008,10 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
     _mm_storeu_ps(shadow_dirs.x, Lx);
     _mm_storeu_ps(shadow_dirs.y, Ly);
     _mm_storeu_ps(shadow_dirs.z, Lz);
+    
+    // todo consider increasing
+    // lightDirectionBuffer.count = 1;
+
     
     RaySphereIntersection intersection = intersectRaySphereBatched(P,
 								   lightDirectionBuffer,
@@ -961,44 +1023,17 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
       continue;
     }
 
-    /* // DIFFUSE */        
-    /* float nDotl = v3_dot( N, L); */
-    /* if ( nDotl > 0 ){ */
-    /*   intensity += l->intensity * nDotl / (N_len * v3_len(L)) ; */
-    /* } */
-    __m128 dot =
-      _mm_add_ps(
-		 _mm_add_ps(
-			    _mm_mul_ps(Nx,Lx),
-			    _mm_mul_ps(Ny,Ly)),
-		 _mm_mul_ps(Nz,Lz));
-
-    // positive tmp > 0 or 0
-    __m128 positive_dot = _mm_max_ps(dot, zero);
-
-    L_len_batch =
-      _mm_sqrt_ps(
-		  _mm_add_ps(
-			     _mm_add_ps(
-					_mm_mul_ps(Lx,Lx),
-					_mm_mul_ps(Ly,Ly)),
-			     _mm_mul_ps(Lz,Lz)));
-
-    __m128 denom = _mm_mul_ps(N_len_batch, L_len_batch);
-
-    // Add small epsilon to avoid division by zero
-    __m128 epsilon = _mm_set1_ps(1e-6f);
-    denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon
-
-    __m128 intensity_batch = _mm_div_ps(
-				       _mm_mul_ps(light_buffer, positive_dot),
-				       denom
-				       );
-    __m128 sum = _mm_hadd_ps(intensity_batch, intensity_batch);
-    sum = _mm_hadd_ps(sum, sum);
-    intensity += _mm_cvtss_f32(sum);
+    // diffuse 
+    intensity += shade_one_light_batch( light_buffer,
+					Lx, Ly, Lz,
+					Nx, Ny, Nz,
+					/* Vx, Vy, Vz, */ // for:specular
+					N_len_batch
+					// specular vlaue 
+					/* tmp_floats */
+					);
     
-    if ( s!= -1) {
+    if ( specular!= -1) {
       __m128 twoNdot = m128_dot( Nx, Ny, Nz,
 			  Lx, Ly, Lz);
       twoNdot = _mm_mul_ps(twoNdot, _mm_set1_ps(2.0));
@@ -1032,7 +1067,8 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
       _mm_storeu_ps(tmp_floats, intensity_batch);
 
       for( int i =0; i< 4; i++){
-		intensity += *(lightbuffer.point_intensity + light_offset + i) * powf(tmp_floats[i],s);
+		intensity +=
+		  *(lightbuffer.point_intensity + light_offset + i) * powf(tmp_floats[i], specular);
       }
     }    
   }
@@ -1065,44 +1101,52 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
       continue;
     }
 
-    /* // DIFFUSE */        
-    /* float nDotl = v3_dot( N, L); */
-    /* if ( nDotl > 0 ){ */
-    /*   intensity += l->intensity * nDotl / (N_len * v3_len(L)) ; */
-    /* } */
-    __m128 dot =
-      _mm_add_ps(
-		 _mm_add_ps(
-			    _mm_mul_ps(Nx,Lx),
-			    _mm_mul_ps(Ny,Ly)),
-		 _mm_mul_ps(Nz,Lz));
+    intensity += shade_one_light_batch( light_buffer,
+					Lx, Ly, Lz,
+					Nx, Ny, Nz,
+					/* Vx, Vy, Vz, */ // for:specular
+					N_len_batch
+					// specular vlaue 
+					/* tmp_floats */
+					);
+    /* /\* // DIFFUSE *\/         */
+    /* /\* float nDotl = v3_dot( N, L); *\/ */
+    /* /\* if ( nDotl > 0 ){ *\/ */
+    /* /\*   intensity += l->intensity * nDotl / (N_len * v3_len(L)) ; *\/ */
+    /* /\* } *\/ */
+    /* __m128 dot = */
+    /*   _mm_add_ps( */
+    /* 		 _mm_add_ps( */
+    /* 			    _mm_mul_ps(Nx,Lx), */
+    /* 			    _mm_mul_ps(Ny,Ly)), */
+    /* 		 _mm_mul_ps(Nz,Lz)); */
 
-    // positive tmp > 0 or 0
-    __m128 positive_dot = _mm_max_ps(dot, zero);
+    /* // positive tmp > 0 or 0 */
+    /* __m128 positive_dot = _mm_max_ps(dot, zero); */
 
-    L_len_batch =
-      _mm_sqrt_ps(
-		  _mm_add_ps(
-			     _mm_add_ps(
-					_mm_mul_ps(Lx,Lx),
-					_mm_mul_ps(Ly,Ly)),
-			     _mm_mul_ps(Lz,Lz)));
+    /* L_len_batch = */
+    /*   _mm_sqrt_ps( */
+    /* 		  _mm_add_ps( */
+    /* 			     _mm_add_ps( */
+    /* 					_mm_mul_ps(Lx,Lx), */
+    /* 					_mm_mul_ps(Ly,Ly)), */
+    /* 			     _mm_mul_ps(Lz,Lz))); */
 
-    __m128 denom = _mm_mul_ps(N_len_batch, L_len_batch);
+    /* __m128 denom = _mm_mul_ps(N_len_batch, L_len_batch); */
 
-    // Add small epsilon to avoid division by zero
-    __m128 epsilon = _mm_set1_ps(1e-6f);
-    denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon
+    /* // Add small epsilon to avoid division by zero */
+    /* __m128 epsilon = _mm_set1_ps(1e-6f); */
+    /* denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon */
 
-    __m128 intensity_batch = _mm_div_ps(
-				       _mm_mul_ps(light_buffer, positive_dot),
-				       denom
-				       );
-    __m128 sum = _mm_hadd_ps(intensity_batch, intensity_batch);
-    sum = _mm_hadd_ps(sum, sum);
-    intensity += _mm_cvtss_f32(sum);
+    /* __m128 intensity_batch = _mm_div_ps( */
+    /* 				       _mm_mul_ps(light_buffer, positive_dot), */
+    /* 				       denom */
+    /* 				       ); */
+    /* __m128 sum = _mm_hadd_ps(intensity_batch, intensity_batch); */
+    /* sum = _mm_hadd_ps(sum, sum); */
+    /* intensity += _mm_cvtss_f32(sum); */
     
-    if ( s!= -1) {
+    if ( specular != -1) {
       __m128 twoNdot = m128_dot( Nx, Ny, Nz,
 			  Lx, Ly, Lz);
       twoNdot = _mm_mul_ps(twoNdot, _mm_set1_ps(2.0));
@@ -1138,7 +1182,8 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float s,
       _mm_storeu_ps(tmp_floats, intensity_batch);
 
       for( int i =0; i< 4; i++){
-	intensity += *(lightbuffer.dir_intensity + light_offset + i) * powf(tmp_floats[i],s);
+	intensity += *(lightbuffer.dir_intensity + light_offset + i) * powf(tmp_floats[i]
+									    ,specular);
       }
     }    
   }
