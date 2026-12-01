@@ -929,7 +929,7 @@ static inline float shade_one_light_batch(
   sum = _mm_hadd_ps(sum, sum);
   intensity += _mm_cvtss_f32(sum);
 
-  // todo: expand to specular
+  // todo: expand to specular 
 
     return intensity;
 }
