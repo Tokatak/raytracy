@@ -994,17 +994,12 @@ float ComputeLightingBatch(V3 P, V3 N, V3 View, float specular,
   float r1_vals[4];
 #endif
 
-  
+  float tmp[4];
   __m128 light_buffer;
   for ( size_t light_offset =0; light_offset< lightbuffer.ambient_count; light_offset+=4){
     light_buffer = _mm_load_ps(lightbuffer.ambient_intensity + light_offset);
-    
-    // horizontal
-    __m128 sum = _mm_hadd_ps(light_buffer,light_buffer);    // [1+2, 3+4, 1+2, 3+4]
-
-    // horizontal
-    sum = _mm_hadd_ps(sum,sum);    // [1+2+3+4,1+2+3+4,1+2+3+4,1+2+3+4]
-    intensity +=  _mm_cvtss_f32(sum);
+    _mm_storeu_ps(tmp, light_buffer);
+    intensity += tmp[0] + tmp[1] + tmp[2] + tmp[3];
   }
 
 
