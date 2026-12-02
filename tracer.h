@@ -884,6 +884,7 @@ static inline float shade_one_light_batch(
 
 {
   __m128 zero = _mm_setzero_ps();
+  __m128 epsilon = _mm_set1_ps(1e-6f);
   float intensity = 0;
   __m128 L_len_batch ;
 
@@ -913,7 +914,7 @@ static inline float shade_one_light_batch(
   __m128 denom = _mm_mul_ps(N_len_batch, L_len_batch);
 
   // Add small epsilon to avoid division by zero
-  __m128 epsilon = _mm_set1_ps(1e-6f);
+
   denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon
 
   __m128 intensity_batch = _mm_div_ps(
@@ -925,9 +926,7 @@ static inline float shade_one_light_batch(
   intensity += _mm_cvtss_f32(sum);
 
   if ( specular!= -1) {
-    __m128 twoNdot = m128_dot( Nx, Ny, Nz,
-			       Lx, Ly, Lz);
-    twoNdot = _mm_mul_ps(twoNdot, _mm_set1_ps(2.0));
+    __m128 twoNdot = _mm_mul_ps(dot, _mm_set1_ps(2.0));
 	  
     __m128 reflectedX = _mm_mul_ps(twoNdot,Nx);
     reflectedX = _mm_sub_ps(reflectedX,Lx);
@@ -947,7 +946,7 @@ static inline float shade_one_light_batch(
 			       m128_len(Vx,Vy,Vz));
 
     // Add small epsilon to avoid division by zero
-    __m128 epsilon = _mm_set1_ps(1e-6f);
+
     denom = _mm_max_ps(denom, epsilon);  // Ensure denom >= epsilon
 
     __m128 intensity_batch = _mm_div_ps(
